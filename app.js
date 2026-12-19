@@ -59,7 +59,7 @@ window.excluirTreino = (id) => {
   salvar();
 };
 
-// Modal
+// Modal de treino manual
 const modal = document.getElementById("modal-treino");
 document.getElementById("btn-novo").onclick = () => modal.classList.remove("hidden");
 document.getElementById("btn-fechar-modal").onclick = () => modal.classList.add("hidden");
@@ -79,9 +79,58 @@ document.getElementById("form-treino").onsubmit = (e) => {
   salvar();
 };
 
-// Placeholder da Fase 2 (Integração IA)
-document.getElementById("btn-gerar-ia").onclick = () => {
-  alert("Na Fase 2 vamos conectar este botão à API do Gemini para substituir ou gerar a semana automaticamente!");
+// Modal de geração por IA (Fase 2)
+const modalIa = document.getElementById("modal-ia");
+const formIa = document.getElementById("form-ia");
+const btnSubmitIa = document.getElementById("btn-submit-ia");
+
+document.getElementById("btn-gerar-ia").onclick = () => modalIa.classList.remove("hidden");
+document.getElementById("btn-fechar-ia").onclick = () => modalIa.classList.add("hidden");
+
+formIa.onsubmit = async (e) => {
+  e.preventDefault();
+
+  const payload = {
+    objetivo: document.getElementById("ia-objetivo").value.trim(),
+    historico: document.getElementById("ia-historico").value.trim(),
+    diasDisponiveis: document.getElementById("ia-dias").value.trim()
+  };
+
+  btnSubmitIa.disabled = true;
+  btnSubmitIa.textContent = "Gerando...";
+
+  try {
+    const resp = await fetch("/api/gerar-semana", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+
+    const data = await resp.json();
+    if (!resp.ok || !Array.isArray(data.treinos)) {
+      throw new Error(data.error || "Resposta inválida da IA");
+    }
+
+    treinos = data.treinos.map((t, idx) => ({
+      id: Date.now() + idx,
+      dia: t.dia,
+      tipo: t.tipo,
+      desc: t.desc,
+      km: Number(t.km) || 0,
+      concluido: false
+    }));
+
+    modalIa.classList.add("hidden");
+    salvar();
+    if (data.foco) {
+      document.getElementById("resumo-semana").title = `Foco: ${data.foco}`;
+    }
+  } catch (err) {
+    alert(`Erro ao gerar semana: ${err.message}`);
+  } finally {
+    btnSubmitIa.disabled = false;
+    btnSubmitIa.textContent = "Gerar";
+  }
 };
 
 renderizar();
