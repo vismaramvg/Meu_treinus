@@ -106,9 +106,16 @@ formIa.onsubmit = async (e) => {
       body: JSON.stringify(payload)
     });
 
-    const data = await resp.json();
+    const rawText = await resp.text();
+    let data;
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      throw new Error(`HTTP ${resp.status}: ${rawText.slice(0, 180) || "Resposta vazia"}`);
+    }
+
     if (!resp.ok || !Array.isArray(data.treinos)) {
-      throw new Error(data.error || "Resposta inválida da IA");
+      throw new Error(data.error || `HTTP ${resp.status}: Resposta inválida da IA`);
     }
 
     treinos = data.treinos.map((t, idx) => ({
