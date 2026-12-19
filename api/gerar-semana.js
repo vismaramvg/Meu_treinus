@@ -9,7 +9,12 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { objetivo, historico, diasDisponiveis = "Terça, Quinta, Sexta, Domingo" } = req.body || {};
+    const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
+    const {
+      objetivo,
+      historico,
+      diasDisponiveis = "Terça-feira, Quinta-feira, Sexta-feira, Domingo"
+    } = body;
 
     const prompt = `
 Você é um treinador de corrida de rua. Gere uma planilha semanal coerente e segura em português.
@@ -27,7 +32,7 @@ Regras:
 `.trim();
 
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -60,7 +65,14 @@ Regras:
       }
     );
 
-    const data = await response.json();
+    const rawText = await response.text();
+    let data;
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      return res.status(502).json({ error: "Resposta não-JSON do Gemini", detalhe: rawText.slice(0, 200) });
+    }
+
     if (!response.ok) {
       return res.status(response.status).json({
         error: data?.error?.message || "Erro ao consultar a API do Gemini"
@@ -68,11 +80,13 @@ Regras:
     }
 
     const textoJson = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    const plano = JSON.parse(textoJson);
+    if (!textoJson) {
+      return res.status(502).json({ error: "Gemini não retornou conteúdo estruturado" });
+    }
 
+    const plano = JSON.parse(textoJson);
     return res.status(200).json(plano);
   } catch (err) {
-    return res.status(500).json({ error: err.message || "Falha interna" });
+    return res.status(500).json({ error: err?.message || "Falha interna" });
   }
 }
-,
