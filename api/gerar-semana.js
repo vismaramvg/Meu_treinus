@@ -35,7 +35,9 @@ export default async function handler(req, res) {
       .single();
 
     if (errAtleta || !atleta) {
-      return res.status(500).json({ error: "Atleta não encontrado no Supabase: " + (errAtleta?.message || "") });
+      return res.status(500).json({
+        error: "Atleta não encontrado no Supabase: " + (errAtleta?.message || "")
+      });
     }
 
     // 2. Busca o último teste de 3 km
@@ -175,28 +177,30 @@ Regras obrigatórias:
       .single();
 
     if (errSemana || !semanaSalva) {
-      return res.status(500).json({ error: "Erro ao salvar semana no Supabase: " + (errSemana?.message || "") });
+      return res.status(500).json({
+        error: "Erro ao salvar semana no Supabase: " + (errSemana?.message || "")
+      });
     }
 
-    // 5. Salva os treinos da semana no Supabase
-    const treinosParaInserir = plano.treinos.map((t, idx) => ({
+    // 5. Salva os treinos da semana no Supabase (sem enviar ordem)
+    const treinosParaInserir = plano.treinos.map((t) => ({
       semana_id: semanaSalva.id,
       dia: t.dia,
       tipo: t.tipo,
       descricao: t.desc,
       km_previsto: Number(t.km) || 0,
-      concluido: false,
-      ordem: idx
+      concluido: false
     }));
 
     const { data: treinosSalvos, error: errTreinos } = await supabase
       .from("treinos")
       .insert(treinosParaInserir)
-      .select("id, dia, tipo, descricao, km_previsto, concluido")
-      .order("ordem", { ascending: true });
+      .select("id, dia, tipo, descricao, km_previsto, concluido");
 
     if (errTreinos) {
-      return res.status(500).json({ error: "Erro ao salvar treinos no Supabase: " + errTreinos.message });
+      return res.status(500).json({
+        error: "Erro ao salvar treinos no Supabase: " + errTreinos.message
+      });
     }
 
     // 6. Avança o contador de semana_ciclo do atleta
@@ -208,7 +212,6 @@ Regras obrigatórias:
       })
       .eq("id", atletaId);
 
-    // Mantém o formato que o app.js já espera
     return res.status(200).json({
       semanaId: semanaSalva.id,
       numeroSemana: novaSemanaNum,
