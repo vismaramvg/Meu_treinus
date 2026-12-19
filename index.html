@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f97316" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Meu Treinus IA</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Meu Treinus IA</h1>
+      <p id="resumo-semana">Volume previsto: 0 km</p>
+    </div>
+    <button id="btn-gerar-ia" class="btn-primary">Gerar Semana (IA)</button>
+  </header>
+
+  <main>
+    <section id="lista-treinos" class="grid-treinos"></section>
+  </main>
+
+  <!-- Modal simples para adicionar/editar ou ver detalhes -->
+  <div id="modal-treino" class="modal hidden">
+    <div class="modal-content">
+      <h2 id="modal-titulo">Registrar Treino</h2>
+      <form id="form-treino">
+        <input type="hidden" id="treino-id" />
+        <label>Dia da semana
+          <select id="treino-dia" required>
+            <option value="Segunda-feira">Segunda-feira</option>
+            <option value="Terça-feira">Terça-feira</option>
+            <option value="Quarta-feira">Quarta-feira</option>
+            <option value="Quinta-feira">Quinta-feira</option>
+            <option value="Sexta-feira">Sexta-feira</option>
+            <option value="Sábado">Sábado</option>
+            <option value="Domingo">Domingo</option>
+          </select>
+        </label>
+        <label>Tipo de treino
+          <select id="treino-tipo" required>
+            <option value="Intervalado (Tiros)">Intervalado (Tiros)</option>
+            <option value="Fartlek">Fartlek</option>
+            <option value="Longo">Longo</option>
+            <option value="Regenerativo">Regenerativo</option>
+            <option value="Rampa">Rampa</option>
+            <option value="Descanso">Descanso</option>
+          </select>
+        </label>
+        <label>Descrição
+          <textarea id="treino-desc" rows="3" placeholder="Ex: 2km aq + 6x1000m @ 4:25/km" required></textarea>
+        </label>
+        <label>Distância estimada (km)
+          <input type="number" step="0.1" id="treino-km" value="8.0" required />
+        </label>
+        <div class="modal-actions">
+          <button type="button" id="btn-fechar-modal" class="btn-secondary">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <button id="btn-novo" class="fab" title="Adicionar treino">+</button>
+
+  <script src="app.js"></script>
+</body>
+</html>
