@@ -21,7 +21,7 @@
     <section id="lista-treinos" class="grid-treinos"></section>
   </main>
 
-  <!-- Modal simples para adicionar/editar ou ver detalhes -->
+  <!-- Modal simples para adicionar/editar treino -->
   <div id="modal-treino" class="modal hidden">
     <div class="modal-content">
       <h2 id="modal-titulo">Registrar Treino</h2>
@@ -57,6 +57,28 @@
         <div class="modal-actions">
           <button type="button" id="btn-fechar-modal" class="btn-secondary">Cancelar</button>
           <button type="submit" class="btn-primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal para gerar semana com IA -->
+  <div id="modal-ia" class="modal hidden">
+    <div class="modal-content">
+      <h2>Gerar Semana com IA</h2>
+      <form id="form-ia">
+        <label>Objetivo da semana
+          <input type="text" id="ia-objetivo" value="Consolidar 15 km e afinar tiros de 1 km" required />
+        </label>
+        <label>Resumo das corridas recentes
+          <textarea id="ia-historico" rows="3" required>Últimas semanas com tiros de 1 km a 4:25/km, longão de 15 km e rodagens leves.</textarea>
+        </label>
+        <label>Dias de treino
+          <input type="text" id="ia-dias" value="Terça-feira, Quinta-feira, Sexta-feira, Domingo" required />
+        </label>
+        <div class="modal-actions">
+          <button type="button" id="btn-fechar-ia" class="btn-secondary">Cancelar</button>
+          <button type="submit" id="btn-submit-ia" class="btn-primary">Gerar</button>
         </div>
       </form>
     </div>
