@@ -1,0 +1,93 @@
+:root {
+  --bg: #0f172a;
+  --card: #1e293b;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --accent: #f97316;
+  --done: #10b981;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  padding: 1rem;
+  max-width: 900px;
+  margin: 0 auto;
+  padding-bottom: 5rem;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #334155;
+}
+
+h1 { font-size: 1.4rem; }
+#resumo-semana { color: var(--muted); font-size: 0.9rem; margin-top: 0.25rem; }
+
+.grid-treinos {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+
+.card {
+  background: var(--card);
+  border-radius: 12px;
+  padding: 1rem;
+  border-left: 4px solid var(--accent);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.card.concluido { border-left-color: var(--done); opacity: 0.85; }
+.card-header { display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--muted); }
+.badge {
+  background: #334155;
+  color: var(--text);
+  padding: 0.2rem 0.5rem;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.card-actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+button { cursor: pointer; border: none; border-radius: 8px; padding: 0.5rem 0.9rem; font-weight: 600; }
+.btn-primary { background: var(--accent); color: white; }
+.btn-secondary { background: #334155; color: white; }
+.btn-done { background: var(--done); color: #064e3b; }
+
+.fab {
+  position: fixed;
+  bottom: 1.5rem;
+  right: 1.5rem;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: white;
+  font-size: 1.8rem;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+}
+
+.modal {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+  display: flex; justify-content: center; align-items: center; padding: 1rem;
+}
+.hidden { display: none; }
+.modal-content {
+  background: var(--card); padding: 1.5rem; border-radius: 12px; width: 100%; max-width: 400px;
+}
+form { display: flex; flex-direction: column; gap: 0.8rem; margin-top: 1rem; }
+label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.85rem; color: var(--muted); }
+input, select, textarea {
+  background: var(--bg); color: var(--text); border: 1px solid #334155;
+  padding: 0.6rem; border-radius: 6px; font-size: 0.95rem;
+}
+.modal-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.5rem; }
