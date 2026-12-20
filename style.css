@@ -34,6 +34,12 @@ header {
 h1 { font-size: 1.4rem; }
 #resumo-semana { color: var(--muted); font-size: 0.9rem; margin-top: 0.25rem; }
 
+.status-sync {
+  color: var(--muted);
+  font-size: 0.78rem;
+  margin-top: 0.2rem;
+}
+
 .grid-treinos {
   display: grid;
   gap: 1rem;
@@ -51,7 +57,15 @@ h1 { font-size: 1.4rem; }
 }
 
 .card.concluido { border-left-color: var(--done); opacity: 0.85; }
-.card-header { display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: var(--muted); }
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
 .badge {
   background: #334155;
   color: var(--text);
@@ -98,3 +112,70 @@ input, select, textarea {
   padding: 0.6rem; border-radius: 6px; font-size: 0.95rem;
 }
 .modal-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.5rem; }
+
+.secao-historico {
+  margin-top: 2rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid #334155;
+}
+
+.secao-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+}
+
+.secao-historico h2 {
+  font-size: 1.1rem;
+  margin-bottom: 0.75rem;
+}
+
+.secao-header h2 {
+  margin-bottom: 0;
+}
+
+.lista-compacta,
+.lista-semanas {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.item-atividade,
+.card-semana {
+  background: var(--card);
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.item-topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.item-meta {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.semana-treinos {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.vazio {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
