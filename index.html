@@ -69,6 +69,8 @@
         <div class="kpi"><small>FC média</small><strong id="det-fc">-</strong></div>
       </div>
 
+      <div id="det-faixa-parciais" class="faixa-parciais hidden"></div>
+
       <div id="det-eixo-toolbar" class="grafico-toolbar">
         <span class="item-meta">Visualizar por:</span>
         <div class="view-tabs">
@@ -88,6 +90,12 @@
         <div class="grafico-titulo">Frequência cardíaca (bpm)</div>
         <canvas id="grafico-fc" height="115"></canvas>
       </div>
+
+      <div id="box-grafico-cad" class="grafico-box hidden">
+        <div class="grafico-titulo">Cadência (ppm)</div>
+        <canvas id="grafico-cad" height="100"></canvas>
+      </div>
+      
 
       <div class="modal-actions">
         <button type="button" id="btn-fechar-detalhe" class="btn-secondary">Fechar</button>
