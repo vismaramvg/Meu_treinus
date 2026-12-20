@@ -101,12 +101,13 @@ button { cursor: pointer; border: none; border-radius: 8px; padding: 0.5rem 0.9r
   position: fixed; inset: 0; background: rgba(0,0,0,0.72);
   display: flex; justify-content: center; align-items: center; padding: 1rem;
   z-index: 50;
+  overflow-y: auto;
 }
-.hidden { display: none; }
+.hidden { display: none !important; }
 .modal-content {
   background: var(--card); padding: 1.5rem; border-radius: 12px; width: 100%; max-width: 400px;
 }
-.modal-lg { max-width: 580px; }
+.modal-lg { max-width: 620px; max-height: 92vh; overflow-y: auto; }
 
 form { display: flex; flex-direction: column; gap: 0.8rem; margin-top: 1rem; }
 label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.85rem; color: var(--muted); }
@@ -284,12 +285,27 @@ input, select, textarea {
 .kpi small { color: var(--muted); font-size: 0.72rem; display: block; }
 .kpi strong { font-size: 1rem; margin-top: 0.2rem; display: block; }
 
+.grafico-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
 .grafico-box {
   background: var(--bg);
   border: 1px solid #334155;
   border-radius: 10px;
   padding: 0.75rem;
   margin-bottom: 0.75rem;
+}
+
+.grafico-titulo {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  margin-bottom: 0.4rem;
 }
 
 .semana-treinos {
