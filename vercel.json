@@ -2,7 +2,7 @@
   "crons": [
     {
       "path": "/api/sync-intervals",
-      "schedule": "0 6,21 * * *"
+      "schedule": "0 22 * * *"
     }
   ]
 }
