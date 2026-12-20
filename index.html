@@ -7,6 +7,7 @@
   <link rel="manifest" href="manifest.json" />
   <title>Meu Treinus IA</title>
   <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
   <header>
@@ -27,9 +28,23 @@
     <section class="secao-historico">
       <div class="secao-header">
         <h2>Atividades realizadas</h2>
-        <button id="btn-atualizar-historico" type="button" class="btn-secondary">Sincronizar agora</button>
+        <div class="header-actions">
+          <div class="view-tabs">
+            <button id="tab-semana" class="tab active" type="button">Calendário</button>
+            <button id="tab-lista" class="tab" type="button">Lista</button>
+          </div>
+          <button id="btn-atualizar-historico" type="button" class="btn-secondary">Sincronizar agora</button>
+        </div>
       </div>
-      <div id="lista-atividades" class="lista-compacta"></div>
+
+      <div class="week-nav">
+        <button id="btn-sem-ant" class="btn-secondary" type="button">←</button>
+        <span id="label-semana">Semana atual</span>
+        <button id="btn-sem-prox" class="btn-secondary" type="button">→</button>
+      </div>
+
+      <div id="view-calendario" class="calendario-semana"></div>
+      <div id="lista-atividades" class="lista-compacta hidden"></div>
     </section>
 
     <section class="secao-historico">
@@ -37,6 +52,32 @@
       <div id="lista-semanas" class="lista-semanas"></div>
     </section>
   </main>
+
+  <!-- Modal de detalhes da atividade -->
+  <div id="modal-detalhe" class="modal hidden">
+    <div class="modal-content modal-lg">
+      <div class="item-topo">
+        <h2 id="det-titulo">Atividade</h2>
+        <span id="det-badge" class="badge">corrida rua</span>
+      </div>
+      <p id="det-data" class="item-meta"></p>
+
+      <div class="kpis-grid">
+        <div class="kpi"><small>Distância</small><strong id="det-km">-</strong></div>
+        <div class="kpi"><small>Tempo</small><strong id="det-tempo">-</strong></div>
+        <div class="kpi"><small>Pace médio</small><strong id="det-pace">-</strong></div>
+        <div class="kpi"><small>FC média</small><strong id="det-fc">-</strong></div>
+      </div>
+
+      <div class="grafico-box">
+        <canvas id="grafico-atividade" height="160"></canvas>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="btn-fechar-detalhe" class="btn-secondary">Fechar</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Modal simples para adicionar/editar treino -->
   <div id="modal-treino" class="modal hidden">
