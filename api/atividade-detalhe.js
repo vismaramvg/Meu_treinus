@@ -1,5 +1,8 @@
-res.setHeader("Cache-Control", "no-store");
 export default async function handler(req, res) {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+  res.setHeader("Pragma", "no-cache");
+  res.setHeader("Expires", "0");
+
   if (req.method !== "GET") {
     return res.status(405).json({ error: "Método não permitido" });
   }
@@ -16,37 +19,58 @@ export default async function handler(req, res) {
 
   try {
     const auth = Buffer.from(`API_KEY:${apiKey}`).toString("base64");
-    const types = "time,distance,heartrate,velocity_smooth,cadence";
-    const url = `https://intervals.icu/api/v1/activity/${encodeURIComponent(activityId)}/streams.json?types=${encodeURIComponent(types)}`;
+    const headers = {
+      Authorization: `Basic ${auth}`,
+      "User-Agent": "Mozilla/5.0 MeuTreinus/1.0"
+    };
 
-    const resp = await fetch(url, {
-      headers: {
-        Authorization: `Basic ${auth}`,
-        "User-Agent": "Mozilla/5.0 MeuTreinus/1.0"
+    const listasDeTipos = [
+      "time,distance,heartrate,velocity_smooth,cadence",
+      "time,distance,heartrate,velocity_smooth",
+      "time,distance,velocity_smooth"
+    ];
+
+    let streams = null;
+    let ultimoErro = "";
+
+    for (const types of listasDeTipos) {
+      const url = `https://intervals.icu/api/v1/activity/${encodeURIComponent(activityId)}/streams.json?types=${encodeURIComponent(types)}`;
+      const resp = await fetch(url, { headers });
+
+      if (resp.ok) {
+        const raw = await resp.text();
+        try {
+          streams = JSON.parse(raw);
+          break;
+        } catch {
+          ultimoErro = `Resposta não-JSON para (${types})`;
+        }
+      } else {
+        ultimoErro = `HTTP ${resp.status} para (${types}): ${(await resp.text()).slice(0, 180)}`;
       }
-    });
-
-    if (!resp.ok) {
-      const txt = await resp.text();
-      return res.status(resp.status).json({ error: `Intervals.icu: ${txt.slice(0, 200)}` });
     }
 
-    const streams = await resp.json();
+    if (!streams) {
+      return res.status(502).json({ error: `Intervals.icu: ${ultimoErro || "sem streams"}` });
+    }
+
     const timeStream = Array.isArray(streams?.time) ? streams.time : [];
     const distStream = Array.isArray(streams?.distance) ? streams.distance : [];
     const hrStream = Array.isArray(streams?.heartrate) ? streams.heartrate : [];
     const velStream = Array.isArray(streams?.velocity_smooth) ? streams.velocity_smooth : [];
     const cadStream = Array.isArray(streams?.cadence) ? streams.cadence : [];
-    const altStream = Array.isArray(streams?.altitude) ? streams.altitude : [];
 
     const total = Math.max(
       timeStream.length,
       distStream.length,
       hrStream.length,
       velStream.length,
-      cadStream.length,
-      altStream.length
+      cadStream.length
     );
+
+    if (!total) {
+      return res.status(200).json({ id: activityId, porTempo: [], porKm: [] });
+    }
 
     // 1) Série POR TEMPO (até ~70 pontos)
     const passo = total > 70 ? Math.ceil(total / 70) : 1;
@@ -59,18 +83,16 @@ export default async function handler(req, res) {
       const paceMinKm = vel > 0.5 ? Number((1000 / vel / 60).toFixed(2)) : null;
       const hr = hrStream[i] > 0 ? Math.round(Number(hrStream[i])) : null;
       const cad = cadStream[i] > 0 ? Math.round(Number(cadStream[i])) : null;
-      const alt = Number.isFinite(Number(altStream[i])) ? Number(Number(altStream[i]).toFixed(1)) : null;
 
       porTempo.push({
         label: `${min}:${resto}`,
         pace_min_km: paceMinKm,
         fc_bpm: hr,
-        cadencia: cad,
-        altitude_m: alt
+        cadencia: cad
       });
     }
 
-    // 2) Série POR KM (splits a cada 1000 m) + resumo para faixa superior
+    // 2) Série POR KM (splits a cada 1000 m)
     const porKm = [];
     if (distStream.length > 0) {
       let kmAtual = 1;
@@ -100,24 +122,25 @@ export default async function handler(req, res) {
             cadencia: qtdCad > 0 ? Math.round(somaCad / qtdCad) : null
           });
           kmAtual += 1;
-          somaVel = 0; qtdVel = 0;
-          somaHr = 0; qtdHr = 0;
-          somaCad = 0; qtdCad = 0;
+          somaVel = 0;
+          qtdVel = 0;
+          somaHr = 0;
+          qtdHr = 0;
+          somaCad = 0;
+          qtdCad = 0;
         }
       }
 
-      // Trecho final parcial (> 150m)
-      if (qtdVel > 0 || qtdHr > 0) {
-        const distFinal = Number(distStream[distStream.length - 1] || 0);
-        if (distFinal > (kmAtual - 1) * 1000 + 150) {
-          const velMedia = qtdVel > 0 ? somaVel / qtdVel : 0;
-          porKm.push({
-            label: `${(distFinal / 1000).toFixed(2)} km`,
-            pace_min_km: velMedia > 0.5 ? Number((1000 / velMedia / 60).toFixed(2)) : null,
-            fc_bpm: qtdHr > 0 ? Math.round(somaHr / qtdHr) : null,
-            cadencia: qtdCad > 0 ? Math.round(somaCad / qtdCad) : null
-          });
-        }
+      // Trecho final parcial (> 150 m)
+      const distFinal = Number(distStream[distStream.length - 1] || 0);
+      if ((qtdVel > 0 || qtdHr > 0) && distFinal > (kmAtual - 1) * 1000 + 150) {
+        const velMedia = qtdVel > 0 ? somaVel / qtdVel : 0;
+        porKm.push({
+          label: `${(distFinal / 1000).toFixed(2)} km`,
+          pace_min_km: velMedia > 0.5 ? Number((1000 / velMedia / 60).toFixed(2)) : null,
+          fc_bpm: qtdHr > 0 ? Math.round(somaHr / qtdHr) : null,
+          cadencia: qtdCad > 0 ? Math.round(somaCad / qtdCad) : null
+        });
       }
     }
 
