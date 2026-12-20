@@ -16,6 +16,7 @@ let atividadeAtual = null;
 let eixoAtual = "km"; // "km" | "tempo"
 let chartPace = null;
 let chartFc = null;
+let chartCad = null;
 
 function salvar() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(treinos));
@@ -283,6 +284,14 @@ function formatarPaceCurto(segPorKm) {
   return `${min}:${seg}/km`;
 }
 
+function formatarPaceDecimal(minDecimal) {
+  if (!minDecimal || Number.isNaN(Number(minDecimal))) return "-";
+  const totalSeg = Math.round(Number(minDecimal) * 60);
+  const min = Math.floor(totalSeg / 60);
+  const seg = String(totalSeg % 60).padStart(2, "0");
+  return `${min}:${seg}/km`;
+}
+
 function formatarDuracaoCurta(seg) {
   const s = Number(seg) || 0;
   if (s <= 0) return "-";
@@ -354,15 +363,41 @@ function renderizarCalendarioSemanal() {
   }
 }
 
+function renderizarFaixaParciais(porKm = []) {
+  const faixa = document.getElementById("det-faixa-parciais");
+  if (!faixa) return;
+
+  if (!porKm.length) {
+    faixa.classList.add("hidden");
+    faixa.innerHTML = "";
+    return;
+  }
+
+  faixa.classList.remove("hidden");
+  faixa.innerHTML = porKm.map(p => `
+    <div class="parcial-chip">
+      <small>${p.label}</small>
+      <strong>${formatarPaceDecimal(p.pace_min_km)}</strong>
+      <small>${p.fc_bpm ? `${p.fc_bpm} bpm` : "—"}${p.cadencia ? ` · ${p.cadencia}` : ""}</small>
+    </div>
+  `).join("");
+}
+
 // Gráficos do modal (Por km / Por tempo + fallback)
 function desenharGraficoFallback(a) {
   const ctxPace = document.getElementById("grafico-pace").getContext("2d");
   const boxFc = document.getElementById("box-grafico-fc");
+  const boxCad = document.getElementById("box-grafico-cad");
+  const faixa = document.getElementById("det-faixa-parciais");
   const toolbar = document.getElementById("det-eixo-toolbar");
 
   chartPace?.destroy();
   chartFc?.destroy();
+  chartCad?.destroy();
+
   boxFc?.classList.add("hidden");
+  boxCad?.classList.add("hidden");
+  faixa?.classList.add("hidden");
   toolbar?.classList.add("hidden");
 
   const mod = a.modalidade_canonica || "outro";
@@ -417,6 +452,8 @@ function desenharGraficoFallback(a) {
 function desenharGraficosStream() {
   if (!detalheAtual) return;
 
+  renderizarFaixaParciais(detalheAtual.porKm || []);
+
   const serie = eixoAtual === "km"
     ? (detalheAtual.porKm || [])
     : (detalheAtual.porTempo || []);
@@ -428,17 +465,20 @@ function desenharGraficosStream() {
 
   const toolbar = document.getElementById("det-eixo-toolbar");
   const boxFc = document.getElementById("box-grafico-fc");
+  const boxCad = document.getElementById("box-grafico-cad");
   const ctxPace = document.getElementById("grafico-pace").getContext("2d");
-  const ctxFc = document.getElementById("grafico-fc").getContext("2d");
+  const ctxFc = document.getElementById("grafico-fc")?.getContext("2d");
+  const ctxCad = document.getElementById("grafico-cad")?.getContext("2d");
 
   toolbar?.classList.remove("hidden");
   chartPace?.destroy();
   chartFc?.destroy();
+  chartCad?.destroy();
 
   const labels = serie.map(p => p.label);
   const paces = serie.map(p => p.pace_min_km);
   const fcs = serie.map(p => p.fc_bpm);
-  const temFc = fcs.some(v => v !== null && v !== undefined && v > 0);
+  const cads = serie.map(p => p.cadencia);
 
   chartPace = new Chart(ctxPace, {
     type: eixoAtual === "km" ? "bar" : "line",
@@ -461,7 +501,8 @@ function desenharGraficosStream() {
     }
   });
 
-  if (temFc) {
+  const temFc = fcs.some(v => v !== null && v !== undefined && v > 0);
+  if (temFc && ctxFc) {
     boxFc?.classList.remove("hidden");
     chartFc = new Chart(ctxFc, {
       type: eixoAtual === "km" ? "bar" : "line",
@@ -485,6 +526,33 @@ function desenharGraficosStream() {
     });
   } else {
     boxFc?.classList.add("hidden");
+  }
+
+  const temCad = cads.some(v => v !== null && v !== undefined && v > 0);
+  if (temCad && ctxCad) {
+    boxCad?.classList.remove("hidden");
+    chartCad = new Chart(ctxCad, {
+      type: eixoAtual === "km" ? "bar" : "line",
+      data: {
+        labels,
+        datasets: [{
+          label: "Cadência (ppm)",
+          data: cads,
+          backgroundColor: "#a855f7",
+          borderColor: "#a855f7",
+          borderRadius: 4,
+          tension: 0.25,
+          spanGaps: true
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: false } }
+      }
+    });
+  } else {
+    boxCad?.classList.add("hidden");
   }
 }
 
@@ -516,7 +584,7 @@ window.abrirDetalheAtividade = async (id) => {
   document.getElementById("modal-detalhe").classList.remove("hidden");
 
   if (a.origem === "intervals_icu" && a.external_id) {
-    if (statusGrafico) statusGrafico.textContent = "Carregando dados detalhados (pace/FC)...";
+    if (statusGrafico) statusGrafico.textContent = "Carregando dados detalhados (pace/FC/cadência)...";
     try {
       const resp = await fetch(`/api/atividade-detalhe?id=${encodeURIComponent(a.external_id)}`);
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
