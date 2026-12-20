@@ -69,8 +69,24 @@
         <div class="kpi"><small>FC média</small><strong id="det-fc">-</strong></div>
       </div>
 
+      <div id="det-eixo-toolbar" class="grafico-toolbar">
+        <span class="item-meta">Visualizar por:</span>
+        <div class="view-tabs">
+          <button id="btn-eixo-km" class="tab active" type="button">Por km</button>
+          <button id="btn-eixo-tempo" class="tab" type="button">Por tempo</button>
+        </div>
+      </div>
+
+      <div id="det-status-grafico" class="item-meta" style="margin-bottom:0.4rem;"></div>
+
       <div class="grafico-box">
-        <canvas id="grafico-atividade" height="160"></canvas>
+        <div class="grafico-titulo">Pace (min/km)</div>
+        <canvas id="grafico-pace" height="115"></canvas>
+      </div>
+
+      <div id="box-grafico-fc" class="grafico-box">
+        <div class="grafico-titulo">Frequência cardíaca (bpm)</div>
+        <canvas id="grafico-fc" height="115"></canvas>
       </div>
 
       <div class="modal-actions">
