@@ -15,7 +15,7 @@ export default async function handler(req, res) {
 
   try {
     const auth = Buffer.from(`API_KEY:${apiKey}`).toString("base64");
-    const types = "time,heartrate,velocity_smooth";
+    const types = "time,distance,heartrate,velocity_smooth";
     const url = `https://intervals.icu/api/v1/activity/${encodeURIComponent(activityId)}/streams.json?types=${encodeURIComponent(types)}`;
 
     const resp = await fetch(url, {
