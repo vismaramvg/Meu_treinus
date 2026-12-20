@@ -13,6 +13,7 @@
     <div>
       <h1>Meu Treinus IA</h1>
       <p id="resumo-semana">Volume previsto: 0 km</p>
+      <p id="status-sync" class="status-sync">Sync Intervals: verificando...</p>
     </div>
     <div class="header-actions">
       <button id="btn-importar" type="button" class="btn-secondary">Importar GPX / Atividade</button>
@@ -22,6 +23,19 @@
 
   <main>
     <section id="lista-treinos" class="grid-treinos"></section>
+
+    <section class="secao-historico">
+      <div class="secao-header">
+        <h2>Atividades realizadas</h2>
+        <button id="btn-atualizar-historico" type="button" class="btn-secondary">Sincronizar agora</button>
+      </div>
+      <div id="lista-atividades" class="lista-compacta"></div>
+    </section>
+
+    <section class="secao-historico">
+      <h2>Histórico de semanas</h2>
+      <div id="lista-semanas" class="lista-semanas"></div>
+    </section>
   </main>
 
   <!-- Modal simples para adicionar/editar treino -->
