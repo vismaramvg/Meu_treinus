@@ -15,7 +15,7 @@ export default async function handler(req, res) {
 
   try {
     const auth = Buffer.from(`API_KEY:${apiKey}`).toString("base64");
-    const types = "time,distance,heartrate,velocity_smooth";
+    const types = "time,distance,heartrate,velocity_smooth,cadence,altitude";
     const url = `https://intervals.icu/api/v1/activity/${encodeURIComponent(activityId)}/streams.json?types=${encodeURIComponent(types)}`;
 
     const resp = await fetch(url, {
@@ -35,11 +35,20 @@ export default async function handler(req, res) {
     const distStream = Array.isArray(streams?.distance) ? streams.distance : [];
     const hrStream = Array.isArray(streams?.heartrate) ? streams.heartrate : [];
     const velStream = Array.isArray(streams?.velocity_smooth) ? streams.velocity_smooth : [];
+    const cadStream = Array.isArray(streams?.cadence) ? streams.cadence : [];
+    const altStream = Array.isArray(streams?.altitude) ? streams.altitude : [];
 
-    const total = Math.max(timeStream.length, distStream.length, hrStream.length, velStream.length);
+    const total = Math.max(
+      timeStream.length,
+      distStream.length,
+      hrStream.length,
+      velStream.length,
+      cadStream.length,
+      altStream.length
+    );
 
-    // 1) Série POR TEMPO (até ~60 pontos)
-    const passo = total > 60 ? Math.ceil(total / 60) : 1;
+    // 1) Série POR TEMPO (até ~70 pontos)
+    const passo = total > 70 ? Math.ceil(total / 70) : 1;
     const porTempo = [];
     for (let i = 0; i < total; i += passo) {
       const seg = Number(timeStream[i] ?? i);
@@ -48,15 +57,19 @@ export default async function handler(req, res) {
       const vel = Number(velStream[i] || 0);
       const paceMinKm = vel > 0.5 ? Number((1000 / vel / 60).toFixed(2)) : null;
       const hr = hrStream[i] > 0 ? Math.round(Number(hrStream[i])) : null;
+      const cad = cadStream[i] > 0 ? Math.round(Number(cadStream[i])) : null;
+      const alt = Number.isFinite(Number(altStream[i])) ? Number(Number(altStream[i]).toFixed(1)) : null;
 
       porTempo.push({
         label: `${min}:${resto}`,
         pace_min_km: paceMinKm,
-        fc_bpm: hr
+        fc_bpm: hr,
+        cadencia: cad,
+        altitude_m: alt
       });
     }
 
-    // 2) Série POR KM (splits a cada 1000 m)
+    // 2) Série POR KM (splits a cada 1000 m) + resumo para faixa superior
     const porKm = [];
     if (distStream.length > 0) {
       let kmAtual = 1;
@@ -64,37 +77,35 @@ export default async function handler(req, res) {
       let qtdVel = 0;
       let somaHr = 0;
       let qtdHr = 0;
+      let somaCad = 0;
+      let qtdCad = 0;
 
       for (let i = 0; i < total; i++) {
         const dist = Number(distStream[i] || 0);
         const vel = Number(velStream[i] || 0);
         const hr = Number(hrStream[i] || 0);
+        const cad = Number(cadStream[i] || 0);
 
-        if (vel > 0.5) {
-          somaVel += vel;
-          qtdVel += 1;
-        }
-        if (hr > 0) {
-          somaHr += hr;
-          qtdHr += 1;
-        }
+        if (vel > 0.5) { somaVel += vel; qtdVel += 1; }
+        if (hr > 0) { somaHr += hr; qtdHr += 1; }
+        if (cad > 0) { somaCad += cad; qtdCad += 1; }
 
         if (dist >= kmAtual * 1000) {
           const velMedia = qtdVel > 0 ? somaVel / qtdVel : 0;
           porKm.push({
             label: `${kmAtual} km`,
             pace_min_km: velMedia > 0.5 ? Number((1000 / velMedia / 60).toFixed(2)) : null,
-            fc_bpm: qtdHr > 0 ? Math.round(somaHr / qtdHr) : null
+            fc_bpm: qtdHr > 0 ? Math.round(somaHr / qtdHr) : null,
+            cadencia: qtdCad > 0 ? Math.round(somaCad / qtdCad) : null
           });
           kmAtual += 1;
-          somaVel = 0;
-          qtdVel = 0;
-          somaHr = 0;
-          qtdHr = 0;
+          somaVel = 0; qtdVel = 0;
+          somaHr = 0; qtdHr = 0;
+          somaCad = 0; qtdCad = 0;
         }
       }
 
-      // Trecho final parcial (se sobrou algo relevante)
+      // Trecho final parcial (> 150m)
       if (qtdVel > 0 || qtdHr > 0) {
         const distFinal = Number(distStream[distStream.length - 1] || 0);
         if (distFinal > (kmAtual - 1) * 1000 + 150) {
@@ -102,7 +113,8 @@ export default async function handler(req, res) {
           porKm.push({
             label: `${(distFinal / 1000).toFixed(2)} km`,
             pace_min_km: velMedia > 0.5 ? Number((1000 / velMedia / 60).toFixed(2)) : null,
-            fc_bpm: qtdHr > 0 ? Math.round(somaHr / qtdHr) : null
+            fc_bpm: qtdHr > 0 ? Math.round(somaHr / qtdHr) : null,
+            cadencia: qtdCad > 0 ? Math.round(somaCad / qtdCad) : null
           });
         }
       }
