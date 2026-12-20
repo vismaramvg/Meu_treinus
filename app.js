@@ -10,7 +10,12 @@ const semanaInicial = [
 let treinos = JSON.parse(localStorage.getItem(STORAGE_KEY)) || semanaInicial;
 let atividadesCache = [];
 let semanaOffset = 0;
-let chartInstancia = null;
+
+let detalheAtual = null;
+let atividadeAtual = null;
+let eixoAtual = "km"; // "km" | "tempo"
+let chartPace = null;
+let chartFc = null;
 
 function salvar() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(treinos));
@@ -192,9 +197,7 @@ formImportar.onsubmit = async (e) => {
     });
 
     const data = await resp.json();
-    if (!resp.ok) {
-      throw new Error(data.error || `HTTP ${resp.status}`);
-    }
+    if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
 
     modalImportar.classList.add("hidden");
     formImportar.reset();
@@ -271,7 +274,7 @@ formIa.onsubmit = async (e) => {
   }
 };
 
-// Formatação e visualização
+// Formatação
 function formatarPaceCurto(segPorKm) {
   if (!segPorKm || Number.isNaN(Number(segPorKm))) return "-";
   const total = Math.round(Number(segPorKm));
@@ -351,9 +354,146 @@ function renderizarCalendarioSemanal() {
   }
 }
 
-window.abrirDetalheAtividade = (id) => {
+// Gráficos do modal (Por km / Por tempo + fallback)
+function desenharGraficoFallback(a) {
+  const ctxPace = document.getElementById("grafico-pace").getContext("2d");
+  const boxFc = document.getElementById("box-grafico-fc");
+  const toolbar = document.getElementById("det-eixo-toolbar");
+
+  chartPace?.destroy();
+  chartFc?.destroy();
+  boxFc?.classList.add("hidden");
+  toolbar?.classList.add("hidden");
+
+  const mod = a.modalidade_canonica || "outro";
+  const mesmas = atividadesCache.filter(x => x.modalidade_canonica === mod && Number(x.duracao_seg) > 0);
+  const mediaMin = mesmas.length
+    ? mesmas.reduce((s, x) => s + Number(x.duracao_seg) / 60, 0) / mesmas.length
+    : 0;
+
+  const paceAtualMin = a.pace_seg_km ? Number((Number(a.pace_seg_km) / 60).toFixed(2)) : 0;
+  const mesmasPace = atividadesCache.filter(x => x.modalidade_canonica === mod && Number(x.pace_seg_km) > 0);
+  const paceMediaMin = mesmasPace.length
+    ? Number((mesmasPace.reduce((s, x) => s + Number(x.pace_seg_km), 0) / mesmasPace.length / 60).toFixed(2))
+    : 0;
+
+  if (mod !== "forca" && paceAtualMin > 0) {
+    chartPace = new Chart(ctxPace, {
+      type: "bar",
+      data: {
+        labels: ["Pace atual (min/km)", "Pace médio modalidade (min/km)"],
+        datasets: [{
+          data: [paceAtualMin, paceMediaMin],
+          backgroundColor: ["#14b8a6", "#475569"],
+          borderRadius: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true } }
+      }
+    });
+  } else {
+    chartPace = new Chart(ctxPace, {
+      type: "bar",
+      data: {
+        labels: ["Esta atividade (min)", "Média da modalidade (min)"],
+        datasets: [{
+          data: [Number((Number(a.duracao_seg || 0) / 60).toFixed(1)), Number(mediaMin.toFixed(1))],
+          backgroundColor: ["#f97316", "#334155"],
+          borderRadius: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true } }
+      }
+    });
+  }
+}
+
+function desenharGraficosStream() {
+  if (!detalheAtual) return;
+
+  const serie = eixoAtual === "km"
+    ? (detalheAtual.porKm || [])
+    : (detalheAtual.porTempo || []);
+
+  if (!serie.length) {
+    if (atividadeAtual) desenharGraficoFallback(atividadeAtual);
+    return;
+  }
+
+  const toolbar = document.getElementById("det-eixo-toolbar");
+  const boxFc = document.getElementById("box-grafico-fc");
+  const ctxPace = document.getElementById("grafico-pace").getContext("2d");
+  const ctxFc = document.getElementById("grafico-fc").getContext("2d");
+
+  toolbar?.classList.remove("hidden");
+  chartPace?.destroy();
+  chartFc?.destroy();
+
+  const labels = serie.map(p => p.label);
+  const paces = serie.map(p => p.pace_min_km);
+  const fcs = serie.map(p => p.fc_bpm);
+  const temFc = fcs.some(v => v !== null && v !== undefined && v > 0);
+
+  chartPace = new Chart(ctxPace, {
+    type: eixoAtual === "km" ? "bar" : "line",
+    data: {
+      labels,
+      datasets: [{
+        label: "Pace (min/km)",
+        data: paces,
+        backgroundColor: "#f97316",
+        borderColor: "#f97316",
+        borderRadius: 4,
+        tension: 0.25,
+        spanGaps: true
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: false } }
+    }
+  });
+
+  if (temFc) {
+    boxFc?.classList.remove("hidden");
+    chartFc = new Chart(ctxFc, {
+      type: eixoAtual === "km" ? "bar" : "line",
+      data: {
+        labels,
+        datasets: [{
+          label: "FC (bpm)",
+          data: fcs,
+          backgroundColor: "#14b8a6",
+          borderColor: "#14b8a6",
+          borderRadius: 4,
+          tension: 0.25,
+          spanGaps: true
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: false } }
+      }
+    });
+  } else {
+    boxFc?.classList.add("hidden");
+  }
+}
+
+window.abrirDetalheAtividade = async (id) => {
   const a = atividadesCache.find(x => String(x.id) === String(id));
   if (!a) return;
+
+  atividadeAtual = a;
+  detalheAtual = null;
 
   const mod = a.modalidade_canonica || "outro";
   document.getElementById("det-titulo").textContent = a.titulo || "Atividade";
@@ -371,63 +511,48 @@ window.abrirDetalheAtividade = (id) => {
     mod === "forca" ? "—" : formatarPaceCurto(a.pace_seg_km);
   document.getElementById("det-fc").textContent = a.fc_media ? `${a.fc_media} bpm` : "—";
 
-  const ctx = document.getElementById("grafico-atividade").getContext("2d");
-  if (chartInstancia) chartInstancia.destroy();
-
-  const mesmas = atividadesCache.filter(x => x.modalidade_canonica === mod && Number(x.duracao_seg) > 0);
-  const mediaMin = mesmas.length
-    ? mesmas.reduce((s, x) => s + Number(x.duracao_seg) / 60, 0) / mesmas.length
-    : 0;
-
-  const paceAtualMin = a.pace_seg_km ? Number((Number(a.pace_seg_km) / 60).toFixed(2)) : 0;
-  const mesmasPace = atividadesCache.filter(x => x.modalidade_canonica === mod && Number(x.pace_seg_km) > 0);
-  const paceMediaMin = mesmasPace.length
-    ? Number((mesmasPace.reduce((s, x) => s + Number(x.pace_seg_km), 0) / mesmasPace.length / 60).toFixed(2))
-    : 0;
-
-  const datasets = [
-    {
-      label: "Duração (min)",
-      data: [Number((Number(a.duracao_seg || 0) / 60).toFixed(1)), Number(mediaMin.toFixed(1))],
-      backgroundColor: ["#f97316", "#334155"],
-      borderRadius: 6
-    }
-  ];
-
-  const labels = ["Esta atividade", "Média da modalidade"];
-
-  if (mod !== "forca" && paceAtualMin > 0) {
-    chartInstancia = new Chart(ctx, {
-      type: "bar",
-      data: {
-        labels: ["Pace atual (min/km)", "Pace médio modalidade (min/km)"],
-        datasets: [{
-          label: "Pace (min/km)",
-          data: [paceAtualMin, paceMediaMin],
-          backgroundColor: ["#14b8a6", "#475569"],
-          borderRadius: 6
-        }]
-      },
-      options: {
-        responsive: true,
-        plugins: { legend: { display: false } },
-        scales: { y: { beginAtZero: true } }
-      }
-    });
-  } else {
-    chartInstancia = new Chart(ctx, {
-      type: "bar",
-      data: { labels, datasets },
-      options: {
-        responsive: true,
-        plugins: { legend: { display: false } },
-        scales: { y: { beginAtZero: true } }
-      }
-    });
-  }
-
+  const statusGrafico = document.getElementById("det-status-grafico");
+  desenharGraficoFallback(a);
   document.getElementById("modal-detalhe").classList.remove("hidden");
+
+  if (a.origem === "intervals_icu" && a.external_id) {
+    if (statusGrafico) statusGrafico.textContent = "Carregando dados detalhados (pace/FC)...";
+    try {
+      const resp = await fetch(`/api/atividade-detalhe?id=${encodeURIComponent(a.external_id)}`);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const dados = await resp.json();
+
+      if ((dados.porKm?.length || 0) > 0 || (dados.porTempo?.length || 0) > 0) {
+        detalheAtual = dados;
+        eixoAtual = (dados.porKm?.length || 0) > 0 ? "km" : "tempo";
+        document.getElementById("btn-eixo-km")?.classList.toggle("active", eixoAtual === "km");
+        document.getElementById("btn-eixo-tempo")?.classList.toggle("active", eixoAtual === "tempo");
+        if (statusGrafico) statusGrafico.textContent = "";
+        desenharGraficosStream();
+      } else {
+        if (statusGrafico) statusGrafico.textContent = "Sem stream detalhado no Intervals.icu (exibindo comparativo).";
+      }
+    } catch {
+      if (statusGrafico) statusGrafico.textContent = "Não foi possível carregar os streams (exibindo comparativo).";
+    }
+  } else {
+    if (statusGrafico) statusGrafico.textContent = "";
+  }
 };
+
+document.getElementById("btn-eixo-km")?.addEventListener("click", () => {
+  eixoAtual = "km";
+  document.getElementById("btn-eixo-km").classList.add("active");
+  document.getElementById("btn-eixo-tempo").classList.remove("active");
+  desenharGraficosStream();
+});
+
+document.getElementById("btn-eixo-tempo")?.addEventListener("click", () => {
+  eixoAtual = "tempo";
+  document.getElementById("btn-eixo-tempo").classList.add("active");
+  document.getElementById("btn-eixo-km").classList.remove("active");
+  desenharGraficosStream();
+});
 
 document.getElementById("btn-fechar-detalhe").onclick = () => {
   document.getElementById("modal-detalhe").classList.add("hidden");
