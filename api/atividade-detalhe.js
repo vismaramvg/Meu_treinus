@@ -32,28 +32,83 @@ export default async function handler(req, res) {
 
     const streams = await resp.json();
     const timeStream = Array.isArray(streams?.time) ? streams.time : [];
+    const distStream = Array.isArray(streams?.distance) ? streams.distance : [];
     const hrStream = Array.isArray(streams?.heartrate) ? streams.heartrate : [];
     const velStream = Array.isArray(streams?.velocity_smooth) ? streams.velocity_smooth : [];
 
-    // Amostragem para manter o payload leve no gráfico (até ~80 pontos)
-    const total = Math.max(timeStream.length, hrStream.length, velStream.length);
-    const passo = total > 80 ? Math.ceil(total / 80) : 1;
+    const total = Math.max(timeStream.length, distStream.length, hrStream.length, velStream.length);
 
-    const pontos = [];
+    // 1) Série POR TEMPO (até ~60 pontos)
+    const passo = total > 60 ? Math.ceil(total / 60) : 1;
+    const porTempo = [];
     for (let i = 0; i < total; i += passo) {
       const seg = Number(timeStream[i] ?? i);
-      const vel = Number(velStream[i] || 0); // m/s
+      const min = Math.floor(seg / 60);
+      const resto = String(Math.floor(seg % 60)).padStart(2, "0");
+      const vel = Number(velStream[i] || 0);
       const paceMinKm = vel > 0.5 ? Number((1000 / vel / 60).toFixed(2)) : null;
       const hr = hrStream[i] > 0 ? Math.round(Number(hrStream[i])) : null;
 
-      pontos.push({
-        min: Number((seg / 60).toFixed(1)),
+      porTempo.push({
+        label: `${min}:${resto}`,
         pace_min_km: paceMinKm,
         fc_bpm: hr
       });
     }
 
-    return res.status(200).json({ id: activityId, pontos });
+    // 2) Série POR KM (splits a cada 1000 m)
+    const porKm = [];
+    if (distStream.length > 0) {
+      let kmAtual = 1;
+      let somaVel = 0;
+      let qtdVel = 0;
+      let somaHr = 0;
+      let qtdHr = 0;
+
+      for (let i = 0; i < total; i++) {
+        const dist = Number(distStream[i] || 0);
+        const vel = Number(velStream[i] || 0);
+        const hr = Number(hrStream[i] || 0);
+
+        if (vel > 0.5) {
+          somaVel += vel;
+          qtdVel += 1;
+        }
+        if (hr > 0) {
+          somaHr += hr;
+          qtdHr += 1;
+        }
+
+        if (dist >= kmAtual * 1000) {
+          const velMedia = qtdVel > 0 ? somaVel / qtdVel : 0;
+          porKm.push({
+            label: `${kmAtual} km`,
+            pace_min_km: velMedia > 0.5 ? Number((1000 / velMedia / 60).toFixed(2)) : null,
+            fc_bpm: qtdHr > 0 ? Math.round(somaHr / qtdHr) : null
+          });
+          kmAtual += 1;
+          somaVel = 0;
+          qtdVel = 0;
+          somaHr = 0;
+          qtdHr = 0;
+        }
+      }
+
+      // Trecho final parcial (se sobrou algo relevante)
+      if (qtdVel > 0 || qtdHr > 0) {
+        const distFinal = Number(distStream[distStream.length - 1] || 0);
+        if (distFinal > (kmAtual - 1) * 1000 + 150) {
+          const velMedia = qtdVel > 0 ? somaVel / qtdVel : 0;
+          porKm.push({
+            label: `${(distFinal / 1000).toFixed(2)} km`,
+            pace_min_km: velMedia > 0.5 ? Number((1000 / velMedia / 60).toFixed(2)) : null,
+            fc_bpm: qtdHr > 0 ? Math.round(somaHr / qtdHr) : null
+          });
+        }
+      }
+    }
+
+    return res.status(200).json({ id: activityId, porTempo, porKm });
   } catch (err) {
     return res.status(500).json({ error: err?.message || "Falha ao buscar streams" });
   }
