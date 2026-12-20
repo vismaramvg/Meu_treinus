@@ -54,11 +54,23 @@ export default async function handler(req, res) {
       return res.status(502).json({ error: `Intervals.icu: ${ultimoErro || "sem streams"}` });
     }
 
-    const timeStream = Array.isArray(streams?.time) ? streams.time : [];
-    const distStream = Array.isArray(streams?.distance) ? streams.distance : [];
-    const hrStream = Array.isArray(streams?.heartrate) ? streams.heartrate : [];
-    const velStream = Array.isArray(streams?.velocity_smooth) ? streams.velocity_smooth : [];
-    const cadStream = Array.isArray(streams?.cadence) ? streams.cadence : [];
+    // Normaliza array [{ type, data }] OU objeto { time: [...] }
+    const mapa = {};
+    if (Array.isArray(streams)) {
+      for (const item of streams) {
+        if (item?.type && Array.isArray(item.data)) {
+          mapa[item.type] = item.data;
+        }
+      }
+    } else if (streams && typeof streams === "object") {
+      Object.assign(mapa, streams);
+    }
+
+    const timeStream = Array.isArray(mapa.time) ? mapa.time : [];
+    const distStream = Array.isArray(mapa.distance) ? mapa.distance : [];
+    const hrStream = Array.isArray(mapa.heartrate) ? mapa.heartrate : [];
+    const velStream = Array.isArray(mapa.velocity_smooth) ? mapa.velocity_smooth : [];
+    const cadStream = Array.isArray(mapa.cadence) ? mapa.cadence : [];
 
     const total = Math.max(
       timeStream.length,
