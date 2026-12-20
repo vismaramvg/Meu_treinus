@@ -196,6 +196,7 @@ formImportar.onsubmit = async (e) => {
     modalImportar.classList.add("hidden");
     formImportar.reset();
     alert(`Salvo em atividades_externas como "${payload.modalidade_canonica}".`);
+    await carregarHistorico();
   } catch (err) {
     alert(`Erro ao importar: ${err.message}`);
   } finally {
@@ -258,6 +259,7 @@ formIa.onsubmit = async (e) => {
     if (data.foco) {
       document.getElementById("resumo-semana").title = `Foco: ${data.foco}`;
     }
+    await carregarHistorico();
   } catch (err) {
     alert(`Erro ao gerar semana: ${err.message}`);
   } finally {
@@ -266,18 +268,115 @@ formIa.onsubmit = async (e) => {
   }
 };
 
-async function sincronizarIntervalsSilencioso() {
+// Histórico de atividades e semanas
+function formatarPaceCurto(segPorKm) {
+  if (!segPorKm || Number.isNaN(Number(segPorKm))) return "-";
+  const total = Math.round(Number(segPorKm));
+  const min = Math.floor(total / 60);
+  const seg = String(total % 60).padStart(2, "0");
+  return `${min}:${seg}/km`;
+}
+
+function formatarDuracaoCurta(seg) {
+  const s = Number(seg) || 0;
+  if (s <= 0) return "-";
+  const min = Math.floor(s / 60);
+  const resto = s % 60;
+  return `${min}m${String(resto).padStart(2, "0")}s`;
+}
+
+function renderizarAtividades(atividades = []) {
+  const container = document.getElementById("lista-atividades");
+  if (!container) return;
+
+  if (!atividades.length) {
+    container.innerHTML = `<p class="vazio">Nenhuma atividade encontrada ainda em atividades_externas.</p>`;
+    return;
+  }
+
+  container.innerHTML = atividades.map((a) => {
+    const mod = a.modalidade_canonica || "outro";
+    const data = String(a.data_atividade || "").slice(0, 10);
+    const dist = mod === "forca" ? "Sem km" : `${Number(a.distancia_km || 0).toFixed(2)} km`;
+    const pace = mod === "forca" ? "" : ` · Pace: ${formatarPaceCurto(a.pace_seg_km)}`;
+    const fc = a.fc_media ? ` · FC méd: ${a.fc_media} bpm` : "";
+
+    return `
+      <div class="item-atividade">
+        <div class="item-topo">
+          <strong>${a.titulo || "Atividade"}</strong>
+          <span class="badge badge-${mod}">${mod.replace("_", " ")}</span>
+        </div>
+        <span class="item-meta">${data} · ${dist} · ${formatarDuracaoCurta(a.duracao_seg)}${pace}${fc} · ${a.origem}</span>
+      </div>
+    `;
+  }).join("");
+}
+
+function renderizarSemanas(semanas = []) {
+  const container = document.getElementById("lista-semanas");
+  if (!container) return;
+
+  if (!semanas.length) {
+    container.innerHTML = `<p class="vazio">Nenhuma semana salva no Supabase ainda.</p>`;
+    return;
+  }
+
+  container.innerHTML = semanas.map((s) => {
+    const listaTreinos = (s.treinos || []).map((t) => {
+      const mod = t.modalidade || "corrida_rua";
+      const status = t.concluido ? "✓" : "○";
+      return `<li>${status} <strong>${t.dia}:</strong> ${t.tipo} (${mod.replace("_", " ")}) — ${Number(t.km_previsto || 0)} km</li>`;
+    }).join("");
+
+    return `
+      <div class="card-semana">
+        <div class="item-topo">
+          <strong>Semana ${s.numero_semana}</strong>
+          <span class="badge">${Number(s.km_previsto || 0).toFixed(1)} km previstos</span>
+        </div>
+        <span class="item-meta">${s.foco || "Sem foco informado"}</span>
+        <ul class="semana-treinos">${listaTreinos || "<li>Sem treinos detalhados.</li>"}</ul>
+      </div>
+    `;
+  }).join("");
+}
+
+async function carregarHistorico() {
   try {
-    const resp = await fetch("/api/sync-intervals", { method: "POST" });
+    const resp = await fetch("/api/historico");
     if (!resp.ok) return;
     const data = await resp.json();
-    if (data?.sincronizadas > 0) {
-      console.log(`Intervals.icu sincronizado: ${data.sincronizadas} atividade(s).`);
-    }
-  } catch {
-    // Falha silenciosa para não atrapalhar o uso offline/PWA
+    renderizarAtividades(data.atividades || []);
+    renderizarSemanas(data.semanas || []);
+  } catch (err) {
+    console.warn("Falha ao carregar histórico:", err);
   }
 }
 
+async function sincronizarIntervals(mostrarStatus = true) {
+  const elStatus = document.getElementById("status-sync");
+  if (mostrarStatus && elStatus) elStatus.textContent = "Sync Intervals: sincronizando...";
+
+  try {
+    const resp = await fetch("/api/sync-intervals", { method: "POST" });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
+
+    if (elStatus) {
+      elStatus.textContent = `Sync Intervals: OK (${data.sincronizadas} atividade(s) nos últimos 14 dias)`;
+    }
+  } catch (err) {
+    if (elStatus) elStatus.textContent = `Sync Intervals: erro (${err.message})`;
+  } finally {
+    await carregarHistorico();
+  }
+}
+
+const btnAtualizarHistorico = document.getElementById("btn-atualizar-historico");
+if (btnAtualizarHistorico) {
+  btnAtualizarHistorico.onclick = () => sincronizarIntervals(true);
+}
+
 renderizar();
-sincronizarIntervalsSilencioso();
+sincronizarIntervals(true);
