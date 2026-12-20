@@ -8,6 +8,9 @@ const semanaInicial = [
 ];
 
 let treinos = JSON.parse(localStorage.getItem(STORAGE_KEY)) || semanaInicial;
+let atividadesCache = [];
+let semanaOffset = 0;
+let chartInstancia = null;
 
 function salvar() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(treinos));
@@ -268,7 +271,7 @@ formIa.onsubmit = async (e) => {
   }
 };
 
-// Histórico de atividades e semanas
+// Formatação e visualização
 function formatarPaceCurto(segPorKm) {
   if (!segPorKm || Number.isNaN(Number(segPorKm))) return "-";
   const total = Math.round(Number(segPorKm));
@@ -284,6 +287,151 @@ function formatarDuracaoCurta(seg) {
   const resto = s % 60;
   return `${min}m${String(resto).padStart(2, "0")}s`;
 }
+
+function inicioDaSemana(offset = 0) {
+  const d = new Date();
+  const diaSemana = (d.getDay() + 6) % 7; // segunda = 0
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - diaSemana + offset * 7);
+  return d;
+}
+
+function renderizarCalendarioSemanal() {
+  const container = document.getElementById("view-calendario");
+  const labelSemana = document.getElementById("label-semana");
+  if (!container) return;
+
+  const inicio = inicioDaSemana(semanaOffset);
+  const fim = new Date(inicio);
+  fim.setDate(fim.getDate() + 6);
+  const nomes = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+
+  if (labelSemana) {
+    labelSemana.textContent = `${inicio.toLocaleDateString("pt-BR")} – ${fim.toLocaleDateString("pt-BR")}`;
+  }
+
+  let kmSemana = 0;
+
+  container.innerHTML = nomes.map((nome, i) => {
+    const dataDia = new Date(inicio);
+    dataDia.setDate(inicio.getDate() + i);
+    const iso = dataDia.toISOString().slice(0, 10);
+
+    const doDia = atividadesCache.filter(a => String(a.data_atividade || "").slice(0, 10) === iso);
+    const cardsHtml = doDia.map(a => {
+      const mod = a.modalidade_canonica || "outro";
+      const km = Number(a.distancia_km || 0);
+      if (mod !== "forca") kmSemana += km;
+
+      const resumo = mod === "forca"
+        ? formatarDuracaoCurta(a.duracao_seg)
+        : `${km.toFixed(2)} km · ${formatarPaceCurto(a.pace_seg_km)}`;
+
+      return `
+        <div class="card-cal ${mod}" onclick="abrirDetalheAtividade('${a.id}')">
+          <strong>${a.titulo || "Atividade"}</strong>
+          <div class="item-meta">${resumo}</div>
+        </div>
+      `;
+    }).join("");
+
+    return `
+      <div class="col-dia">
+        <div class="col-dia-header">
+          <span>${nome}</span>
+          <span>${dataDia.getDate()}/${dataDia.getMonth() + 1}</span>
+        </div>
+        ${cardsHtml || `<span class="vazio" style="font-size:0.75rem">Sem registro</span>`}
+      </div>
+    `;
+  }).join("");
+
+  if (labelSemana) {
+    labelSemana.textContent += ` (${kmSemana.toFixed(1)} km)`;
+  }
+}
+
+window.abrirDetalheAtividade = (id) => {
+  const a = atividadesCache.find(x => String(x.id) === String(id));
+  if (!a) return;
+
+  const mod = a.modalidade_canonica || "outro";
+  document.getElementById("det-titulo").textContent = a.titulo || "Atividade";
+  document.getElementById("det-data").textContent =
+    `${String(a.data_atividade || "").slice(0, 10)} · origem: ${a.origem}`;
+
+  const badge = document.getElementById("det-badge");
+  badge.textContent = mod.replace("_", " ");
+  badge.className = `badge badge-${mod}`;
+
+  document.getElementById("det-km").textContent =
+    mod === "forca" ? "—" : `${Number(a.distancia_km || 0).toFixed(2)} km`;
+  document.getElementById("det-tempo").textContent = formatarDuracaoCurta(a.duracao_seg);
+  document.getElementById("det-pace").textContent =
+    mod === "forca" ? "—" : formatarPaceCurto(a.pace_seg_km);
+  document.getElementById("det-fc").textContent = a.fc_media ? `${a.fc_media} bpm` : "—";
+
+  const ctx = document.getElementById("grafico-atividade").getContext("2d");
+  if (chartInstancia) chartInstancia.destroy();
+
+  const mesmas = atividadesCache.filter(x => x.modalidade_canonica === mod && Number(x.duracao_seg) > 0);
+  const mediaMin = mesmas.length
+    ? mesmas.reduce((s, x) => s + Number(x.duracao_seg) / 60, 0) / mesmas.length
+    : 0;
+
+  const paceAtualMin = a.pace_seg_km ? Number((Number(a.pace_seg_km) / 60).toFixed(2)) : 0;
+  const mesmasPace = atividadesCache.filter(x => x.modalidade_canonica === mod && Number(x.pace_seg_km) > 0);
+  const paceMediaMin = mesmasPace.length
+    ? Number((mesmasPace.reduce((s, x) => s + Number(x.pace_seg_km), 0) / mesmasPace.length / 60).toFixed(2))
+    : 0;
+
+  const datasets = [
+    {
+      label: "Duração (min)",
+      data: [Number((Number(a.duracao_seg || 0) / 60).toFixed(1)), Number(mediaMin.toFixed(1))],
+      backgroundColor: ["#f97316", "#334155"],
+      borderRadius: 6
+    }
+  ];
+
+  const labels = ["Esta atividade", "Média da modalidade"];
+
+  if (mod !== "forca" && paceAtualMin > 0) {
+    chartInstancia = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: ["Pace atual (min/km)", "Pace médio modalidade (min/km)"],
+        datasets: [{
+          label: "Pace (min/km)",
+          data: [paceAtualMin, paceMediaMin],
+          backgroundColor: ["#14b8a6", "#475569"],
+          borderRadius: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true } }
+      }
+    });
+  } else {
+    chartInstancia = new Chart(ctx, {
+      type: "bar",
+      data: { labels, datasets },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true } }
+      }
+    });
+  }
+
+  document.getElementById("modal-detalhe").classList.remove("hidden");
+};
+
+document.getElementById("btn-fechar-detalhe").onclick = () => {
+  document.getElementById("modal-detalhe").classList.add("hidden");
+};
 
 function renderizarAtividades(atividades = []) {
   const container = document.getElementById("lista-atividades");
@@ -302,7 +450,7 @@ function renderizarAtividades(atividades = []) {
     const fc = a.fc_media ? ` · FC méd: ${a.fc_media} bpm` : "";
 
     return `
-      <div class="item-atividade">
+      <div class="item-atividade" onclick="abrirDetalheAtividade('${a.id}')">
         <div class="item-topo">
           <strong>${a.titulo || "Atividade"}</strong>
           <span class="badge badge-${mod}">${mod.replace("_", " ")}</span>
@@ -342,12 +490,50 @@ function renderizarSemanas(semanas = []) {
   }).join("");
 }
 
+// Alternância Calendário / Lista e navegação de semanas
+const tabSemana = document.getElementById("tab-semana");
+const tabLista = document.getElementById("tab-lista");
+const viewCalendario = document.getElementById("view-calendario");
+const viewLista = document.getElementById("lista-atividades");
+const weekNav = document.querySelector(".week-nav");
+
+if (tabSemana && tabLista) {
+  tabSemana.onclick = () => {
+    tabSemana.classList.add("active");
+    tabLista.classList.remove("active");
+    viewCalendario?.classList.remove("hidden");
+    weekNav?.classList.remove("hidden");
+    viewLista?.classList.add("hidden");
+    renderizarCalendarioSemanal();
+  };
+
+  tabLista.onclick = () => {
+    tabLista.classList.add("active");
+    tabSemana.classList.remove("active");
+    viewLista?.classList.remove("hidden");
+    viewCalendario?.classList.add("hidden");
+    weekNav?.classList.add("hidden");
+  };
+}
+
+document.getElementById("btn-sem-ant").onclick = () => {
+  semanaOffset -= 1;
+  renderizarCalendarioSemanal();
+};
+
+document.getElementById("btn-sem-prox").onclick = () => {
+  semanaOffset += 1;
+  renderizarCalendarioSemanal();
+};
+
 async function carregarHistorico() {
   try {
     const resp = await fetch("/api/historico");
     if (!resp.ok) return;
     const data = await resp.json();
-    renderizarAtividades(data.atividades || []);
+    atividadesCache = data.atividades || [];
+    renderizarCalendarioSemanal();
+    renderizarAtividades(atividadesCache);
     renderizarSemanas(data.semanas || []);
   } catch (err) {
     console.warn("Falha ao carregar histórico:", err);
