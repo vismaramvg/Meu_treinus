@@ -26,11 +26,11 @@ export default async function handler(req, res) {
         supabase
           .from("atividades_externas")
           .select(
-            "id, data_atividade, titulo, origem, modalidade_canonica, distancia_km, duracao_seg, pace_seg_km, fc_media"
+            "id, external_id, data_atividade, titulo, origem, modalidade_canonica, distancia_km, duracao_seg, pace_seg_km, fc_media, fc_max"
           )
           .eq("atleta_id", atletaId)
           .order("data_atividade", { ascending: false })
-          .limit(20)
+          .limit(60)
       ]);
 
     if (errSemanas) return res.status(500).json({ error: errSemanas.message });
