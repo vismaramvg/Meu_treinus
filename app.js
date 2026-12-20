@@ -266,4 +266,18 @@ formIa.onsubmit = async (e) => {
   }
 };
 
+async function sincronizarIntervalsSilencioso() {
+  try {
+    const resp = await fetch("/api/sync-intervals", { method: "POST" });
+    if (!resp.ok) return;
+    const data = await resp.json();
+    if (data?.sincronizadas > 0) {
+      console.log(`Intervals.icu sincronizado: ${data.sincronizadas} atividade(s).`);
+    }
+  } catch {
+    // Falha silenciosa para não atrapalhar o uso offline/PWA
+  }
+}
+
 renderizar();
+sincronizarIntervalsSilencioso();
