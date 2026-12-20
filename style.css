@@ -22,10 +22,14 @@ header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
   margin-bottom: 1.5rem;
   padding-bottom: 1rem;
   border-bottom: 1px solid #334155;
 }
+
+.header-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 
 h1 { font-size: 1.4rem; }
 #resumo-semana { color: var(--muted); font-size: 0.9rem; margin-top: 0.25rem; }
@@ -47,7 +51,7 @@ h1 { font-size: 1.4rem; }
 }
 
 .card.concluido { border-left-color: var(--done); opacity: 0.85; }
-.card-header { display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--muted); }
+.card-header { display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: var(--muted); }
 .badge {
   background: #334155;
   color: var(--text);
@@ -56,6 +60,9 @@ h1 { font-size: 1.4rem; }
   font-size: 0.75rem;
   font-weight: 600;
 }
+.badge-forca { background: #312e81; color: #e0e7ff; }
+.badge-esteira { background: #0f766e; color: #ccfbf1; }
+.badge-corrida_rua { background: #7c2d12; color: #ffedd5; }
 
 .card-actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
 button { cursor: pointer; border: none; border-radius: 8px; padding: 0.5rem 0.9rem; font-weight: 600; }
